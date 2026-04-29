@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>👼 生命進化戰</title>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --main-brown: #5d4037;
+            --sky-blue: #e3f2fd;
+            --ground-color: #546e7a;
+            --correct-green: #81c784;
+            --correct-flash-light: rgba(200, 230, 201, 0.7);
+            --wrong-flash-light: rgba(255, 205, 210, 0.7);
+        }
+
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background-color: #f0f4f8;
+            font-family: 'VT323', 'Microsoft JhengHei', monospace;
+            display: flex; flex-direction: column; align-items: center;
+            user-select: none; touch-action: manipulation;
+        }
+
+        /* 1. 閃光環繞動畫定義 */
+        @keyframes borderGlow {
+            0% { box-shadow: 0 0 10px rgba(129, 199, 132, 0.5), inset 0 0 5px rgba(129, 199, 132, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(129, 199, 132, 0.9), inset 0 0 15px rgba(129, 199, 132, 0.4); }
+            100% { box-shadow: 0 0 10px rgba(129, 199, 132, 0.5), inset 0 0 5px rgba(129, 199, 132, 0.2); }
+        }
+
+        @keyframes holyGlow {
+            0% { box-shadow: 0 0 20px #fff7e6, 0 0 40px #ffecb3; border-color: #ffca28; }
+            50% { box-shadow: 0 0 40px #fff, 0 0 70px #ffe082; border-color: #ffb300; }
+            100% { box-shadow: 0 0 20px #fff7e6, 0 0 40px #ffecb3; border-color: #ffca28; }
+        }
+
+        #ui {
+            width: 100%; max-width: 800px;
+            padding: 15px 25px; display: grid; 
+            grid-template-columns: 1fr 1fr 1fr;
+            font-size: 24px; color: var(--main-brown);
+            background: rgba(255,255,255,0.9);
+            border-bottom: 3px solid #cfd8dc;
+            z-index: 10; box-sizing: border-box;
+        }
+
+        #game-area {
+            position: relative;
+            width: 100vw; max-width: 800px; height: 380px;
+            background: #e3f2fd;
+            border-bottom: 12px solid var(--ground-color);
+            overflow: hidden; margin-top: 10px;
+            transition: background 1s ease-in-out;
+        }
+
+        .bg-deco { position: absolute; pointer-events: none; z-index: 1; }
+        
+        .cloud { 
+            background: rgba(255, 255, 255, 0.85);
+            width: 100px; height: 40px;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        @keyframes floatingTitle {
+            0% { transform: translateY(0px); }
+            100% { transform: translateY(-15px); }
+        }
+        .floating-title { animation: floatingTitle 2s ease-in-out infinite alternate; }
+
+        @keyframes pulseBtn {
+            0% { transform: scale(1); box-shadow: 0 4px 0 #2e7d32; }
+            50% { transform: scale(1.05); box-shadow: 0 8px 15px rgba(46, 125, 50, 0.4); }
+            100% { transform: scale(1); box-shadow: 0 4px 0 #2e7d32; }
+        }
+        .pulse-button { animation: pulseBtn 1.5s infinite ease-in-out; }
+
+        @keyframes correctGlow {
+            0% { box-shadow: 0 0 5px #81c784; border-color: #81c784; }
+            50% { box-shadow: 0 0 30px #4caf50, 0 0 50px rgba(76, 175, 80, 0.5); border-color: #2e7d32; }
+            100% { box-shadow: 0 0 10px #81c784; border-color: #81c784; }
+        }
+        .correct-glow-box { animation: correctGlow 0.8s ease-in-out infinite; background-color: #f1f8e9 !important; }
+
+        @keyframes gentlePastel {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .gentle-bg {
+            background: linear-gradient(270deg, #fdfcfb, #e2d1c3, #f5f7fa, #c3cfe2, #e6e9f0, #f6d365, #fda085) !important;
+            background-size: 400% 400% !important;
+            animation: gentlePastel 8s ease infinite !important;
+        }
+
+        @keyframes blackFlash {
+            0% { background: #fff; }
+            10% { background: #444; border-color: #000; }
+            20% { background: #222; }
+            30% { background: #000; box-shadow: 0 0 30px #ff5252; }
+            100% { background: #1a1a1a; box-shadow: 0 0 20px #333; color: #fff; }
+        }
+        .death-panel { animation: blackFlash 0.8s forwards !important; border: 6px solid #333 !important; }
+
+        #player {
+            position: absolute; bottom: 0; left: 80px;
+            font-size: 60px; width: 60px; height: 60px;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 5; line-height: 1;
+        }
+
+        .entity { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; width: 60px; height: 60px;}
+        .enemy { font-size: 60px; } 
+        .gift { font-size: 70px; filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.8)); }
+        .heart-drop { font-size: 60px; }
+
+        .overlay {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 10000;
+            justify-content: center; align-items: center;
+        }
+
+        .fade-in { animation: fadeIn 0.6s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+        .modal-box {
+            background: white; padding: 30px; border-radius: 20px; 
+            width: 85%; max-width: 420px; text-align: center;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+            border: 6px solid #81c784;
+            pointer-events: auto;
+            max-height: 80vh; overflow-y: auto;
+        }
+
+        /* 應用閃光環繞到特定面板 */
+        .start-glow { animation: borderGlow 2s infinite ease-in-out; }
+        .win-panel-glow { animation: holyGlow 1.5s infinite ease-in-out !important; }
+
+        .ans-btn {
+            display: block; width: 100%; padding: 18px; margin: 15px 0;
+            font-family: inherit; font-size: 24px; font-weight: bold;
+            border: none; background: #81c784; color: white; cursor: pointer;
+            border-radius: 15px; box-shadow: 0 4px 0 #2e7d32;
+        }
+        .ans-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #2e7d32; }
+
+        #evolution-tag { grid-column: span 3; text-align: center; color: #1565c0; margin-top: 8px; font-weight: bold; font-size: 20px;}
+        .blink { animation: hurt 0.15s linear 4; }
+        @keyframes hurt { 50% { opacity: 0.3; } }
+        
+        .guide-text { text-align: left; background: #f1f8e9; padding: 15px; border-radius: 12px; font-size: 16px; color: #333; line-height: 1.6; margin-bottom: 20px; }
+        #quiz-feedback { margin-top: 10px; font-weight: bold; font-size: 20px; display: none; }
+        
+        .win-glow { color: #f57f17; text-shadow: 0 0 15px rgba(255, 235, 59, 0.8); animation: winPulse 1s infinite alternate; }
+        @keyframes winPulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+
+        .review-item { text-align: left; border-bottom: 1px solid #eee; padding: 10px 0; font-size: 18px; }
+        .review-q { font-weight: bold; color: #333; }
+        .review-a { color: #2e7d32; }
+    </style>
+</head>
+<body onclick="handleGlobalClick(event)">
+
+<div id="ui">
+    <div id="hp-ui">HP: ❤️❤️❤️</div>
+    <div id="score-ui" style="text-align: center;">SCORE: 0</div>
+    <div id="dist-ui" style="text-align: right;">DIST: 0m</div>
+    <div id="evolution-tag">目前階級：生命萌芽 👶</div>
+</div>
+
+<div id="game-area">
+    <div id="bg-elements"></div>
+    <div id="player">👶</div>
+</div>
+
+<div id="start-overlay" class="overlay" style="display: flex;">
+    <div class="modal-box fade-in start-glow">
+        <h1 class="floating-title" style="color:#2e7d32; margin-top:0;">👼 生命進化戰</h1>
+        <div class="guide-text">
+            🎮 <b>操作指南：</b><br>
+            • 跳躍：點擊螢幕 或 按下空白鍵。<br>
+            • 🎁 知識盒：答對獲 1 分，滿分即可進化。<br>
+            • ❤️ 補給品：補充體力，上限 5 顆心。<br>
+            • 🦠 威脅物：避開各種細菌病毒。
+        </div>
+        <button class="ans-btn pulse-button" onclick="startGame(event)">開啟進化之旅</button>
+    </div>
+</div>
+
+<div id="quiz-overlay" class="overlay">
+    <div class="modal-box" id="quiz-box">
+        <h2 style="color:#03a9f4; margin-top:0;">💡 智慧考驗</h2>
+        <p id="q-text" style="font-size: 22px; font-weight: bold;"></p>
+        <div id="ans-list"></div>
+        <div id="quiz-feedback"></div>
+        <button id="quiz-confirm-btn" class="ans-btn" style="display:none; background:#546e7a; box-shadow:0 4px 0 #263238;">我記住了</button>
+    </div>
+</div>
+
+<div id="evolution-overlay" class="overlay">
+    <div class="modal-box win-panel-glow">
+        <h1 style="color:#f57f17; margin:0;">✨ 生命覺醒 ✨</h1>
+        <div id="evo-img" style="font-size: 80px; margin: 20px 0;">👦</div>
+        <h2 id="evo-name" style="color:#e65100;">進化</h2>
+        <button class="ans-btn" onclick="closeEvoModal(event)" style="background:#ffb300; box-shadow: 0 4px 0 #e65100;">繼續前進</button>
+    </div>
+</div>
+
+<div id="death-overlay" class="overlay">
+    <div class="modal-box fade-in" id="result-box">
+        <h1 id="death-title" style="margin-top:0;">🪦 遊戲結束</h1>
+        <div id="death-stats" style="margin: 20px 0; font-size: 22px; line-height: 1.8;"></div>
+        <button class="ans-btn" id="review-btn" onclick="showReview(event)" style="background:#0288d1; box-shadow:0 4px 0 #01579b; display:none;">🔍 查看錯題複習</button>
+        <button class="ans-btn" id="retry-btn" onclick="location.reload()">重新開始</button>
+    </div>
+</div>
+
+<div id="review-overlay" class="overlay">
+    <div class="modal-box">
+        <h2 style="color:#d32f2f;">📝 錯題筆記</h2>
+        <div id="review-content"></div>
+        <button class="ans-btn" onclick="document.getElementById('review-overlay').style.display='none'">關閉</button>
+    </div>
+</div>
+
+<script>
+    const player = document.getElementById('player');
+    const area = document.getElementById('game-area');
+    const bgContainer = document.getElementById('bg-elements');
+    const hpUI = document.getElementById('hp-ui');
+    const scoreUI = document.getElementById('score-ui');
+    const distUI = document.getElementById('dist-ui');
+    const evoTag = document.getElementById('evolution-tag');
+    
+    const overlays = {
+        start: document.getElementById('start-overlay'),
+        quiz: document.getElementById('quiz-overlay'),
+        evo: document.getElementById('evolution-overlay'),
+        death: document.getElementById('death-overlay'),
+        review: document.getElementById('review-overlay')
+    };
+
+    let hp = 3, score = 0, distance = 0;
+    let jumping = false, paused = true;
+    let entities = [];
+    let bgDecorations = [];
+    let jumpTimer = null;
+    let wrongAnswers = [];
+    let recentQuestions = [];
+
+    const MOVE_SPEED = 6;      
+    const SPAWN_MIN_DIST = 260; 
+
+    const enemyIcons = ['🦠', '👾'];
+    let lastSpawnType = null;
+    let typeRepeatCount = 0;
+    let lastSpawnPosition = 'ground';
+
+    const stages = [
+        { count: 0, icon: "👶", name: "生命萌芽", bg: "#e3f2fd", level: 1 },
+        { count: 3, icon: "👦", name: "活力少年", bg: "#e3f2fd", level: 2 },
+        { count: 6, icon: "👨", name: "強健青年", bg: "#e3f2fd", level: 3 },
+        { count: 9, icon: "👴", name: "睿智長者", bg: "gentle", level: 4 },
+        { count: 12, icon: "👼", name: "守護天使", bg: "gentle", level: 5 }
+    ];
+
+    const questions = [
+        { q: "🥦 哪一種蔬菜富含澱粉，應歸類為全穀雜糧類？", a: ["南瓜", "空心菜", "青江菜"], c: 0 },
+        { q: "💧 成人建議飲水量公式？", a: ["體重 x 30~40cc", "每天8杯", "渴了再喝"], c: 0 },
+        { q: "😴 良好的睡眠對身體主要幫助？", a: ["修復細胞與大腦", "增加脂肪", "浪費時間"], c: 0 },
+        { q: "🥛 喝牛奶主要補充哪種營養素？", a: ["鈣質", "鐵質", "維生素C"], c: 0 },
+        { q: "🏃‍♂️ 每週應累積多少分鐘的中等強度運動？", a: ["150 分鐘", "30 分鐘", "60 分鐘"], c: 0 },
+        { q: "🍎 哪種維生素被稱為「陽光維生素」？", a: ["維生素D", "維生素A", "維生素B"], c: 0 },
+        { q: "🧂 攝取過多的鈉容易導致？", a: ["血壓升高", "貧血", "視力下降"], c: 0 },
+        { q: "🥚 雞蛋中含量最高的營養素是？", a: ["蛋白質", "膳食纖維", "維生素C"], c: 0 },
+        { q: "🚽 補充膳食纖維能預防什麼？", a: ["便祕", "感冒", "牙痛"], c: 0 },
+        { q: "🦷 每天至少建議刷牙幾次？", a: ["2 次", "1 次", "不用刷"], c: 0 },
+        { q: "🥩 紅肉（豬牛羊）應適量攝取是因為？", a: ["飽和脂肪較高", "沒營養", "太貴"], c: 0 },
+        { q: "🧠 預防大腦退化應多吃哪種成分？", a: ["Omega-3", "反式脂肪", "高果糖糖漿"], c: 0 },
+        { q: "🥤 手搖飲中的「珍珠」屬於哪一類？", a: ["全穀雜糧類", "水果類", "油脂類"], c: 0 },
+        { q: "👁️ 保護眼睛應多補充哪種營養素？", a: ["葉黃素", "鐵質", "鈉"], c: 0 },
+        { q: "🐟 深海魚類通常富含？", a: ["優質油脂與DHA", "大量澱粉", "大量維生素C"], c: 0 },
+        { q: "💪 肌力訓練的主要好處是？", a: ["增加基礎代謝率", "減少腦細胞", "增加身高"], c: 0 },
+        { q: "🍚 白米飯與玄米飯哪個纖維較多？", a: ["玄米飯", "白米飯", "一樣多"], c: 0 },
+        { q: "🥣 早餐最理想的組合是？", a: ["均衡含澱粉與蛋白", "只有黑咖啡", "只吃雞排"], c: 0 },
+        { q: "🚶 飯後多久運動較合適？", a: ["1 小時後", "馬上運動", "5 小時後"], c: 0 },
+        { q: "🤒 發燒時應優先採取什麼行動？", a: ["適時補充水分休息", "狂吃冰淇淋", "去跑馬拉松"], c: 0 },
+        { q: "🍗 炸雞去皮後可以減少攝取？", a: ["過量油脂", "蛋白質", "水分"], c: 0 },
+        { q: "🧊 預防骨質疏鬆應提早補充？", a: ["鈣質與維生素D", "大量的糖", "鹽水"], c: 0 },
+        { q: "🍌 運動抽筋時常是因為缺乏哪種電解質？", a: ["鉀或鎂", "維生素E", "維生素A"], c: 0 },
+        { q: "🥬 下列何者非深綠色蔬菜？", a: ["白蘿蔔", "地瓜葉", "菠菜"], c: 0 },
+        { q: "🧼 勤洗手是為了預防？", a: ["病菌接觸感染", "頭髮掉落", "近視加深"], c: 0 }
+    ];
+
+    function handleGlobalClick(e) {
+        if (paused) return;
+        if (e.target.tagName === 'BUTTON') return;
+        handleJump();
+    }
+
+    function handleJump() {
+        if (paused || jumping) return;
+        jumping = true;
+        let v = 15, g = 0.8, pos = 0;
+        jumpTimer = setInterval(() => {
+            if(paused) { forceLanding(); return; }
+            v -= g; pos += v;
+            if (pos <= 0) { 
+                pos = 0; jumping = false; 
+                if(jumpTimer) clearInterval(jumpTimer); 
+            }
+            player.style.bottom = pos + 'px';
+        }, 20);
+    }
+
+    function forceLanding() {
+        if(jumpTimer) clearInterval(jumpTimer);
+        jumping = false;
+        player.style.bottom = '0px';
+    }
+
+    function startGame(e) {
+        if(e) { e.stopPropagation(); }
+        overlays.start.style.display = 'none';
+        paused = false;
+        updateUI();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function gameLoop() {
+        if (paused) return;
+        distance += 2;
+        distUI.innerText = `DIST: ${Math.floor(distance/10)}m`;
+        
+        updateDecorations();
+
+        let canSpawn = true;
+        if (entities.length > 0) {
+            let lastEnt = entities[entities.length - 1];
+            let lastLeft = parseInt(lastEnt.el.style.left);
+            if (lastLeft > (800 - SPAWN_MIN_DIST)) canSpawn = false;
+        }
+        if (canSpawn && Math.random() < 0.06) spawnEntity();
+
+        entities.forEach((ent, index) => {
+            let left = parseInt(ent.el.style.left) - MOVE_SPEED; 
+            ent.el.style.left = left + 'px';
+            
+            let pRect = player.getBoundingClientRect();
+            let eRect = ent.el.getBoundingClientRect();
+            let collisionPadding = 20; 
+            if (ent.type !== 'enemy') collisionPadding = 10;
+
+            if (pRect.right > (eRect.left + collisionPadding) && 
+                pRect.left < (eRect.right - collisionPadding) &&
+                pRect.bottom > (eRect.top + collisionPadding) && 
+                pRect.top < (eRect.bottom - collisionPadding)) {
+                handleCollision(ent, index);
+            }
+            if (left < -100) { ent.el.remove(); entities.splice(index, 1); }
+        });
+        requestAnimationFrame(gameLoop);
+    }
+
+    function updateDecorations() {
+        if (Math.random() < 0.02) spawnBgDeco();
+
+        bgDecorations.forEach((deco, index) => {
+            let left = parseFloat(deco.el.style.left) - (MOVE_SPEED * deco.speedMult);
+            deco.el.style.left = left + 'px';
+            if (left < -150) {
+                deco.el.remove();
+                bgDecorations.splice(index, 1);
+            }
+        });
+    }
+
+    function spawnBgDeco() {
+        const el = document.createElement('div');
+        el.className = `bg-deco cloud`;
+        el.style.top = Math.random() * 80 + 'px';
+        el.style.width = (60 + Math.random() * 60) + 'px'; 
+        el.style.left = '850px';
+        bgContainer.appendChild(el);
+        bgDecorations.push({ el, speedMult: 0.3 });
+    }
+
+    function spawnEntity() {
+        let rand = Math.random();
+        let type;
+        if (rand > 0.8) type = 'gift';
+        else if (rand > 0.7) type = 'heart-drop';
+        else type = 'enemy';
+
+        if (type === lastSpawnType) {
+            typeRepeatCount++;
+            if (typeRepeatCount >= 3) {
+                type = (type === 'enemy') ? 'gift' : 'enemy';
+                typeRepeatCount = 1;
+            }
+        } else {
+            typeRepeatCount = 1;
+        }
+        lastSpawnType = type;
+
+        let icon = (type === 'enemy') ? enemyIcons[Math.floor(Math.random() * enemyIcons.length)] : (type === 'gift' ? '🎁' : '❤️');
+        let newPosition = (lastSpawnPosition === 'ground') ? (Math.random() < 0.8 ? 'air' : 'ground') : (Math.random() < 0.8 ? 'ground' : 'air');
+        lastSpawnPosition = newPosition;
+
+        const el = document.createElement('div');
+        el.className = `entity ${type}`;
+        el.innerHTML = icon;
+        el.style.left = '850px';
+        el.style.bottom = (newPosition === 'air' ? '120px' : '0px');
+        area.appendChild(el);
+        entities.push({ el, type });
+    }
+
+    function handleCollision(ent, index) {
+        const type = ent.type;
+        ent.el.remove();
+        entities.splice(index, 1);
+        if (type === 'gift') { 
+            paused = true; forceLanding(); openQuiz(); 
+        } else if (type === 'heart-drop') { 
+            hp = Math.min(hp + 1, 5); updateUI(); 
+        } else {
+            hp--;
+            player.classList.add('blink');
+            setTimeout(() => player.classList.remove('blink'), 600);
+            updateUI();
+            if (hp <= 0) gameOver(false);
+        }
+    }
+
+    function openQuiz() {
+        overlays.quiz.style.display = 'flex';
+        const qBox = document.getElementById('quiz-box');
+        const feedback = document.getElementById('quiz-feedback');
+        const confirmBtn = document.getElementById('quiz-confirm-btn');
+        
+        qBox.classList.remove('correct-glow-box');
+        qBox.style.backgroundColor = "white";
+        qBox.style.borderColor = "#81c784";
+        feedback.style.display = "none";
+        confirmBtn.style.display = "none";
+
+        let availableQuestions = questions.filter(q => !recentQuestions.includes(q.q));
+        if (availableQuestions.length === 0) {
+            recentQuestions = [];
+            availableQuestions = questions;
+        }
+        const qData = availableQuestions[Math.floor(Math.random() * availableQuestions.length)];
+        recentQuestions.push(qData.q);
+        if (recentQuestions.length > 10) recentQuestions.shift();
+
+        document.getElementById('q-text').innerText = qData.q;
+        const list = document.getElementById('ans-list');
+        list.innerHTML = '';
+
+        // 2. 隨機化答案順序
+        const correctText = qData.a[qData.c];
+        const shuffledOptions = [...qData.a].sort(() => Math.random() - 0.5);
+
+        shuffledOptions.forEach((txt) => {
+            const btn = document.createElement('button');
+            btn.className = 'ans-btn';
+            btn.innerText = txt;
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                if (txt === correctText) {
+                    score++;
+                    qBox.classList.add('correct-glow-box');
+                    feedback.style.display = "block";
+                    feedback.style.color = "#2e7d32";
+                    feedback.innerText = "✅ 正確！智慧加成！";
+                    setTimeout(() => {
+                        overlays.quiz.style.display = 'none';
+                        checkEvolution();
+                    }, 1000);
+                } else {
+                    wrongAnswers.push({ q: qData.q, correct: correctText });
+                    qBox.style.backgroundColor = "var(--wrong-flash-light)";
+                    qBox.style.borderColor = "#e57373";
+                    feedback.style.display = "block";
+                    feedback.style.color = "#c62828";
+                    feedback.innerHTML = `❌ 答錯囉！<br>正確答案是：${correctText}`;
+                    confirmBtn.style.display = "block";
+                    confirmBtn.onclick = () => {
+                        overlays.quiz.style.display = 'none';
+                        checkEvolution();
+                    };
+                }
+            };
+            list.appendChild(btn);
+        });
+    }
+
+    function checkEvolution() {
+        const currentStage = stages.findLast(s => score >= s.count);
+        updateBackground(currentStage);
+        
+        let currentIcon = player.innerHTML;
+        if (currentStage.icon !== currentIcon) {
+            paused = true; forceLanding(); 
+            if (currentStage.icon === "👼") {
+                gameOver(true); 
+            } else {
+                document.getElementById('evo-img').innerText = currentStage.icon;
+                document.getElementById('evo-name').innerText = `進化：${currentStage.name}`;
+                overlays.evo.style.display = 'flex';
+            }
+        } else {
+            paused = false;
+            requestAnimationFrame(gameLoop);
+        }
+        updateUI();
+    }
+
+    function updateBackground(stage) {
+        if (!stage) return;
+        if (stage.bg === "gentle" || stage.level >= 4) {
+            document.body.classList.add('gentle-bg');
+            area.classList.add('gentle-bg');
+            area.style.background = 'transparent';
+        } else {
+            document.body.classList.remove('gentle-bg');
+            area.classList.remove('gentle-bg');
+            area.style.background = stage.bg;
+        }
+    }
+
+    function closeEvoModal(e) {
+        if(e) { e.stopPropagation(); }
+        overlays.evo.style.display = 'none';
+        paused = false; 
+        requestAnimationFrame(gameLoop);
+    }
+
+    function updateUI() {
+        hpUI.innerText = "HP: " + "❤️".repeat(hp);
+        scoreUI.innerText = `SCORE: ${score}`;
+        let stage = stages.findLast(s => score >= s.count);
+        player.innerHTML = stage.icon;
+        evoTag.innerText = `目前階級：${stage.name} ${stage.icon}`;
+    }
+
+    function gameOver(isWin = false) {
+        paused = true;
+        forceLanding();
+        overlays.death.style.display = 'flex';
+        
+        const title = document.getElementById('death-title');
+        const stats = document.getElementById('death-stats');
+        const box = document.getElementById('result-box');
+        const btn = document.getElementById('retry-btn');
+        const reviewBtn = document.getElementById('review-btn');
+
+        box.classList.remove('death-panel');
+        box.classList.remove('win-panel-glow');
+
+        if (isWin) {
+            document.body.classList.add('gentle-bg');
+            area.classList.add('gentle-bg');
+            box.classList.add('win-panel-glow');
+            title.innerHTML = "<span class='win-glow'>✨ 聖光降臨 👼</span>";
+            stats.innerHTML = `最終階級：守護天使 👼<br>存活距離：${Math.floor(distance/10)}m`;
+            btn.innerText = "再次降臨";
+        } else {
+            box.classList.add('death-panel');
+            title.innerText = "⚡ 輪迴再續 ⚡";
+            stats.innerHTML = `行進距離：${Math.floor(distance/10)}m<br>知識評分：${score} 分`;
+            btn.innerText = "重啟生命";
+        }
+        if (wrongAnswers.length > 0) reviewBtn.style.display = 'block';
+    }
+
+    function showReview(e) {
+        if(e) e.stopPropagation();
+        const content = document.getElementById('review-content');
+        content.innerHTML = '';
+        wrongAnswers.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'review-item';
+            div.innerHTML = `
+                <div class="review-q">${index + 1}. ${item.q}</div>
+                <div class="review-a">💡 正確答案：${item.correct}</div>
+            `;
+            content.appendChild(div);
+        });
+        overlays.review.style.display = 'flex';
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') { e.preventDefault(); handleJump(); }
+    });
+</script>
+</body>
+</html>
